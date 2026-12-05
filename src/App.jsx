@@ -75,6 +75,18 @@ const NEXT_THEME = { dark: 'light', light: 'auto', auto: 'dark' };
 
 const EMPTY = { id: null, name: '', difficulty: null, feet: 'm', holds: [] };
 
+// Drafts: unfinished route ideas kept on this phone only (docs/SPEC.md), newest first.
+// Each is { id, at, hash } where hash is the route's link format (lib/route.js).
+function readDrafts() {
+  try {
+    const list = JSON.parse(readPref('drafts', '[]'));
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+const draftHash = (r) => encode({ ...r, id: null });
+
 export default function App() {
   const [wallState, setWallState] = useState({ version: null, photo: 'wall.jpg' });
   const [route, setRoute] = useState(() => decode(startHash()));
@@ -83,6 +95,8 @@ export default function App() {
   );
   const [original, setOriginal] = useState(null); // route as it was before Edit (for Cancel)
   const [editingId, setEditingId] = useState(null); // saved route being edited
+  const [drafts, setDraftsState] = useState(readDrafts);
+  const [draft, setDraft] = useState(null); // draft being edited: { id, hash as last kept }
   const [sel, setSel] = useState(null); // index of the selected circle
   const [size, setSize] = useState(() => +readPref('circle', 18)); // 1/1000 of photo width
   const [saveOpen, setSaveOpen] = useState(false);
@@ -120,6 +134,15 @@ export default function App() {
     question.resolve(yes);
     setQuestion(null);
   };
+  const setDrafts = (list) => {
+    setDraftsState(list);
+    writePref('drafts', JSON.stringify(list));
+  };
+  function keepDraft(r, id = draft?.id ?? Date.now()) {
+    const d = { id, at: Date.now(), hash: draftHash(r) };
+    setDrafts([d, ...drafts.filter((x) => x.id !== id)]);
+    return d;
+  }
   const setScale = (s) => {
     setScaleState(s);
     writePref('scale', s);
@@ -166,11 +189,13 @@ export default function App() {
       holds: r.holds,
     });
     setSel(null);
+    setDraft(null);
     setMode('view');
   }
   function newRoute() {
     setOriginal(null);
     setEditingId(null);
+    setDraft(null);
     showRoute({ ...EMPTY, wall });
     setSel(null);
     setMode('set');
@@ -178,20 +203,41 @@ export default function App() {
   function editRoute() {
     setOriginal(route);
     setEditingId(route.id);
+    setDraft(null);
     setSel(null);
     setMode('set');
   }
-  const dirty =
-    mode === 'set' &&
-    encode({ ...route, id: null }) !==
-      encode({ ...(original ?? EMPTY), id: null, wall: original?.wall ?? route.wall });
-  async function leaveSet() {
-    if (
-      dirty &&
-      route.holds.length &&
-      !(await ask('Discard your changes to this route?', 'Discard', true))
-    )
+  function openDraft(d) {
+    setOriginal(null);
+    setEditingId(null);
+    setDraft(d);
+    showRoute(decode(d.hash));
+    setSel(null);
+    setMode('set');
+  }
+  function copyDraft(d) {
+    const r = decode(d.hash);
+    openDraft(keepDraft({ ...r, name: r.name && `${r.name} (copy)` }, Date.now()));
+    notify('Copy made: change it freely, the original draft stays');
+  }
+  async function deleteDraft(d) {
+    if (!(await ask(`Delete the draft "${decode(d.hash).name || 'Untitled'}"?`, 'Delete', true)))
       return;
+    setDrafts(drafts.filter((x) => x.id !== d.id));
+  }
+  const base = draft ? decode(draft.hash) : (original ?? EMPTY);
+  const dirty =
+    mode === 'set' && draftHash(route) !== draftHash({ ...base, wall: base.wall ?? route.wall });
+  async function leaveSet() {
+    // A new route or a draft is never thrown away: leaving keeps it as a draft.
+    // Edits to a saved route ask first (they'd otherwise pile up as drafts).
+    if (dirty && route.holds.length) {
+      if (!original) {
+        keepDraft(route);
+        notify('Kept in My drafts');
+      } else if (!(await ask('Discard your changes to this route?', 'Discard', true))) return;
+    }
+    setDraft(null);
     setSel(null);
     setSaveOpen(false);
     if (original) {
@@ -309,6 +355,8 @@ export default function App() {
         saved = await saveRoute({ ...row(r), setter: form.setter.trim().slice(0, 40) || null });
       } else saved = await updateRouteRow(editingId, row(r));
       showRoute({ ...r, wall: saved.wall, id: saved.id });
+      if (draft) setDrafts(drafts.filter((x) => x.id !== draft.id)); // published: draft done
+      setDraft(null);
       setSaveOpen(false);
       setEditingId(null);
       setOriginal(null);
@@ -398,7 +446,9 @@ export default function App() {
           >
             ←
           </button>
-          <span className="title plain">{original ? 'Edit route' : 'New route'}</span>
+          <span className="title plain">
+            {draft ? 'Draft' : original ? 'Edit route' : 'New route'}
+          </span>
           {hasBackend && (
             <button id="save" className="primary" onClick={openSave}>
               Save
@@ -408,6 +458,39 @@ export default function App() {
       )}
 
       <main>
+        {mode === 'list' && drafts.length > 0 && (
+          <section className="drafts" aria-label="My drafts">
+            <h2>My drafts (on this phone)</h2>
+            <ul className="list">
+              {drafts.map((d) => {
+                const r = decode(d.hash);
+                return (
+                  <li key={d.id} className="draft">
+                    <button className="open" onClick={() => openDraft(d)}>
+                      <span className="grade">{gradeLabel(r.difficulty, scale) || '?'}</span>
+                      <span className="body">
+                        <Tape difficulty={r.difficulty}>{r.name || 'Untitled'}</Tape>
+                        <span className="meta">
+                          <span>
+                            {r.holds.length} hold{r.holds.length === 1 ? '' : 's'}
+                          </span>
+                          <span>{new Date(d.at).toLocaleDateString()}</span>
+                          {wall && r.wall !== wall && <span className="old">old wall</span>}
+                        </span>
+                      </span>
+                    </button>
+                    <button className="side" onClick={() => copyDraft(d)}>
+                      Copy
+                    </button>
+                    <button className="side danger" onClick={() => deleteDraft(d)}>
+                      Delete
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         {mode === 'list' &&
           (hasBackend ? (
             <RouteList

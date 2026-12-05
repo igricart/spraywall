@@ -389,6 +389,50 @@ try {
     assert.equal(db.photos[0].jpeg, true, 'uploaded as a JPEG');
     assert.equal(db.walls.at(-1).version, 3, 'new photo = new wall version');
 
+    // ---- drafts: leaving a new route keeps it on the phone; copy, delete, publish
+    const drafts = page.locator('.drafts li');
+    await page.click('#new-route');
+    await page.touchscreen.tap(...(await at(0.4, 0.5)));
+    await page.click('#role-s');
+    await page.click('#done');
+    await page.click('#cancel'); // no "discard?" question: kept as a draft
+    await page.waitForSelector('.drafts li');
+    assert.match(await toast(), /My drafts/);
+    assert.match(await drafts.innerText(), /Untitled[\s\S]*1 hold\b/, 'draft listed');
+    await page.reload();
+    await page.waitForSelector('.drafts li');
+    assert.equal(await drafts.count(), 1, 'draft survives a reload');
+    await drafts.locator('.open').click();
+    assert.equal(await page.locator('.bar .title').innerText(), 'Draft');
+    await page.touchscreen.tap(...(await at(0.6, 0.3)));
+    await page.click('#role-t');
+    await page.click('#done');
+    await page.click('#cancel');
+    await page.waitForSelector('.drafts li');
+    assert.equal(await drafts.count(), 1, 'reopened draft updated, not duplicated');
+    assert.match(await drafts.innerText(), /2 holds/);
+    await drafts.locator('button:has-text("Copy")').click(); // a variation opens in the editor
+    await page.touchscreen.tap(...(await at(0.2, 0.7)));
+    await page.click('#done');
+    await page.click('#cancel');
+    await page.waitForSelector('.drafts li:nth-child(2)');
+    assert.match(await drafts.first().innerText(), /3 holds/, 'copy changed');
+    assert.match(await drafts.nth(1).innerText(), /2 holds/, 'original draft untouched');
+    await drafts.nth(1).locator('button:has-text("Delete")').click();
+    await page.click('#ask-ok');
+    assert.equal(await drafts.count(), 1, 'draft deleted');
+    const before = db.routes.length;
+    await drafts.locator('.open').click();
+    await page.click('#save');
+    await page.fill('#name', 'From a draft');
+    await page.click('#save-new');
+    await page.waitForSelector('#edit');
+    assert.equal(db.routes.length, before + 1, 'draft published');
+    assert.equal(db.routes[0].holds.length, 3);
+    await page.click('#back');
+    await page.waitForSelector('.list li');
+    assert.equal(await drafts.count(), 0, 'published draft removed');
+
     await page.click('#account');
     await page.click('#signout');
     await page.waitForSelector('#signin');

@@ -330,6 +330,33 @@ input[type='range'] {
   margin: 0;
   padding: 0 12px 8px;
 }
+/* drafts: kept on this phone, shown above the shared list */
+.drafts {
+  padding-bottom: 12px;
+}
+.drafts h2 {
+  margin: 0;
+  padding: 4px 12px 8px;
+  font-size: 1rem;
+  color: var(--graphite-soft);
+}
+.list li.draft {
+  display: flex;
+  border-bottom: 1px solid var(--chalk-deep);
+}
+.list li.draft button {
+  border-bottom: 0;
+}
+.list li.draft .open {
+  flex: 1;
+  min-width: 0;
+}
+.list li.draft .side {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 0 12px;
+  border-left: 1px solid var(--chalk-deep);
+}
 .empty {
   padding: 32px 16px;
   text-align: center;

@@ -29,6 +29,15 @@ Agreed 2026-11-16. Model B: every route carries its own hold circles; there is n
 4. Name, grade, feet rule → **Save**. Nothing reaches the database before Save; until then the route
    lives on the phone and in the share link.
 
+## Drafts (this phone only)
+
+- Leaving a new route (←) with circles on it keeps it in **My drafts** at the top of the route list,
+  instead of discarding it. Drafts live in this phone's browser storage, never in the database.
+- Open a draft to keep working on it (leaving again updates it). **Copy** makes a variation to try
+  side by side. **Delete** removes it (with confirmation). **Save** publishes it as a normal route and
+  the draft goes away.
+- Cleared browser data or another phone = no drafts.
+
 ## Changing a saved route
 
 - Any edit makes it "changed". Not signed in → **Save as new**. Signed in → **Update** (or **Save as new**).
