@@ -228,13 +228,13 @@ export default function App() {
   const base = draft ? decode(draft.hash) : (original ?? EMPTY);
   const dirty =
     mode === 'set' && draftHash(route) !== draftHash({ ...base, wall: base.wall ?? route.wall });
-  async function leaveSet() {
+  async function leaveSet(asDraft = false) {
     // A new route or a draft is never thrown away: leaving keeps it as a draft.
     // Edits to a saved route ask first (they'd otherwise pile up as drafts).
-    if (dirty && route.holds.length) {
+    if ((dirty || asDraft) && route.holds.length) {
       if (!original) {
         keepDraft(route);
-        notify('Kept in My drafts');
+        notify('Draft saved on this phone: find it in My drafts');
       } else if (!(await ask('Discard your changes to this route?', 'Discard', true))) return;
     }
     setDraft(null);
@@ -442,13 +442,18 @@ export default function App() {
             id="cancel"
             className="icon"
             aria-label={original ? 'Cancel editing' : 'Back to routes'}
-            onClick={leaveSet}
+            onClick={() => leaveSet()}
           >
             ←
           </button>
           <span className="title plain">
             {draft ? 'Draft' : original ? 'Edit route' : 'New route'}
           </span>
+          {!original && route.holds.length > 0 && (
+            <button id="save-draft" className="ghost" onClick={() => leaveSet(true)}>
+              Save draft
+            </button>
+          )}
           {hasBackend && (
             <button id="save" className="primary" onClick={openSave}>
               Save
@@ -520,7 +525,7 @@ export default function App() {
             {mode === 'set' && (
               <p className="hint">
                 {route.holds.length
-                  ? `${route.holds.length} holds${starts ? '' : ', no Start yet'}. Tap a circle to change it, drag the selected one to move it.`
+                  ? `${route.holds.length} hold${route.holds.length === 1 ? '' : 's'}${starts ? '' : ', no Start yet'}. Tap a circle to change it, drag the selected one to move it.`
                   : 'Tap each hold of your route on the photo. Pinch or use − + to zoom.'}
               </p>
             )}

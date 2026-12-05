@@ -395,7 +395,7 @@ try {
     await page.touchscreen.tap(...(await at(0.4, 0.5)));
     await page.click('#role-s');
     await page.click('#done');
-    await page.click('#cancel'); // no "discard?" question: kept as a draft
+    await page.click('#save-draft');
     await page.waitForSelector('.drafts li');
     assert.match(await toast(), /My drafts/);
     assert.match(await drafts.innerText(), /Untitled[\s\S]*1 hold\b/, 'draft listed');
